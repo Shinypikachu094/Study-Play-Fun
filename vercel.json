@@ -1,7 +1,9 @@
 {
-  "rewrites": [
-    { "source": "/study.html", "destination": "/api/study" },
-    { "source": "/", "destination": "/Playground-Arcade/index%20(1).html" },
-    { "source": "/(.*)", "destination": "/Playground-Arcade/$1" }
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/$1" },
+    { "src": "/study.html", "dest": "/api/study" },
+    { "src": "/", "dest": "/Playground-Arcade/index%20(1).html" },
+    { "src": "/(.*)", "dest": "/Playground-Arcade/$1" }
   ]
 }
