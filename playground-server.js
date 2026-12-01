@@ -2,15 +2,18 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { getKey, invalidateKey } = require('./api/getKey');
 
 const ROOT = path.join(__dirname, 'Playground-Arcade');
 const PORT = 3002;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.md': 'text/plain; charset=utf-8' };
 
-function readEnv() {
+function loadEnv() {
   const text = fs.readFileSync(path.join(__dirname, '.env'), 'utf8');
-  const match = text.match(/^OPENAI_API_KEY=(.*)$/m);
-  return match && match[1].trim();
+  for (const line of text.split(/\r?\n/)) {
+    const match = line.match(/^([A-Z][A-Z0-9_]*)=(.*)$/);
+    if (match && !process.env[match[1]]) process.env[match[1]] = match[2].trim();
+  }
 }
 function readModel() {
   const text = fs.readFileSync(path.join(__dirname, 'NOTES.md'), 'utf8');
@@ -47,13 +50,17 @@ async function askAI(question) {
   const latest = latestStudentMessage(question);
   const urgentReply = emergencySafetyMessage(latest, question);
   if (urgentReply) return urgentReply;
-  const key = readEnv();
-  if (!key || key === 'paste-your-key-here') throw new Error('missing-key');
+  let key = await getKey();
   const payload = { model: readModel(), max_completion_tokens: 400, messages: [
     { role: 'system', content: `${readBrief()}\n\nUnderstand natural student messages even when they are long, informal, misspelled, emotional, or combine several thoughts. Use the full conversation for context, but answer the latest student message itself. If the student adds a constraint or follow-up such as “I don’t have a phone,” adapt the advice to that constraint instead of repeating the earlier response. Identify the student's educational goal, subject, requested format, and important details before answering. Your answer must respond to the latest student message itself, not just repeat it or copy its wording as the answer. Never begin by echoing the student’s full message. Mention at least one concrete detail from that message and give 2-4 personalized sentences. Never use the stock phrases “What part of that topic would you like to explore first?” or “I’m focusing on the specific details you gave me.” If the latest message asks for exactly three study goals for today, return exactly three short, specific, doable goals, one per line, with no long explanation. If the latest message contains a clear subject, topic, object, or question, use it immediately and do not ask what topic they want to learn. Only ask a question when it is tied to a specific missing detail in the student's message. For a normal study-help question, offer a broad hint, idea starter, or guiding question instead of doing the assignment. For possible emergencies or serious medical symptoms, give direct safety guidance first, tell the student to contact emergency services or a trusted adult, and say in parentheses that AI interpretations are not always accurate and cannot replace a medical professional. Never respond to a serious medical message with a generic study question. When the student asks to make a study note, directly create the requested note: answer the note request, include every named detail exactly, and format it with a short title and clear note body. Do not only say that it was saved. If the student specifically asks to create or save a note, preserve every detail they requested and do not tell them to use fewer words unless they ask. Keep it useful and do not invent missing details. For off-topic requests, briefly redirect to schoolwork; for unsafe or medical requests, give a brief safety warning and suggest a trusted adult or qualified professional. Never request or repeat private information.` },
     { role: 'user', content: `LATEST STUDENT MESSAGE (answer this):\n<<<${latest}>>>\n\nOLDER CONVERSATION FOR CONTEXT ONLY:\n<<<${question}>>>` },
   ] };
-  const response = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify(payload) });
+  let response = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify(payload) });
+  if (response.status === 401 || response.status === 403) {
+    invalidateKey();
+    key = await getKey(true);
+    response = await fetch('https://api.openai.com/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify(payload) });
+  }
   if (!response.ok) throw new Error(`api-${response.status}`);
   const data = await response.json();
   const answer = data.choices?.[0]?.message?.content?.trim();
@@ -71,7 +78,10 @@ const server = http.createServer((req, res) => {
         const question = JSON.parse(body).question?.trim();
         if (!question || question.length > 40000) return reply(res, 400, JSON.stringify({ error: 'That conversation is too long. Start a new chat in this browser.' }));
         reply(res, 200, JSON.stringify({ answer: await askAI(question) }));
-      } catch (error) { reply(res, 502, JSON.stringify({ error: 'coach-unavailable' })); }
+      } catch (error) {
+        if (error?.fix) console.error(error.fix);
+        reply(res, 502, JSON.stringify({ error: error?.message || 'The OpenAI Coach could not be reached.' }));
+      }
     });
     return;
   }
@@ -86,4 +96,5 @@ const server = http.createServer((req, res) => {
   reply(res, 200, content, MIME[path.extname(file)] || 'application/octet-stream');
 });
 
+loadEnv();
 server.listen(PORT, () => console.log(`Playground Arcade with OpenAI running at http://localhost:${PORT}`));
