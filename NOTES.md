@@ -47,6 +47,6 @@ After each save point, push it to GitHub.
 
 Vercel serves the Arcade files without a build step. The `vercel.json` rewrites the site root to the Arcade homepage and keeps the game files in `Playground-Arcade`.
 
-The online Study Quest Coach uses the small Vercel function in `api/coach.js`. In Vercel Project Settings → Environment Variables, add `OPENAI_API_KEY` for Production (and Preview if desired). No other Vercel setting is required. Never upload `.env` or paste the key into code.
+The online Study Quest Coach uses the small Vercel functions in `api/coach.js` and `api/getKey.js`. Vercel serves the files without a build step. In Vercel Project Settings → Environment Variables, add only `KEYGEN_URL` and `KEYGEN_TOKEN` for Production (and Preview if desired). `api/getKey.js` uses those server-only values to retrieve the AI key; the AI key never enters the game or GitHub. No other Vercel setting is required. Never upload `.env` or paste any key or token into code.
 
 The local `node playground-server.js` helper still works on this computer and continues reading the local `.env` file.

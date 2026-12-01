@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { getKey } = require('./getKey');
 
 function readText(name) {
   return fs.readFileSync(path.join(process.cwd(), name), 'utf8');
@@ -21,12 +22,11 @@ function json(res, status, body) {
 
 module.exports = async function coach(req, res) {
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) return json(res, 500, { error: 'OPENAI_API_KEY is not configured in Vercel.' });
   const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
   if (!question || question.length > 40000) return json(res, 400, { error: 'Please send a shorter question.' });
   const latest = latestStudentMessage(question);
   try {
+    const key = await getKey();
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
