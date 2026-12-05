@@ -8,7 +8,7 @@ function readText(name) {
 
 function readModel() {
   const notes = readText('NOTES.md');
-  return notes.match(/gpt-[\w.-]*luna[\w.-]*/i)?.[0] || 'gpt-5.6-luna';
+  return notes.match(/gpt-[\w.-]*luna[\w.-]*/i)?.[0] || 'gpt-6-luna';
 }
 
 function latestStudentMessage(question) {

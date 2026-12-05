@@ -20,7 +20,7 @@ Then open http://localhost:3000 in a browser.
 
 ## AI model
 
-`gpt-5.6-luna`
+`gpt-6-luna`
 
 ## Maybe Later
 
