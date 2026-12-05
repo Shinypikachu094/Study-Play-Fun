@@ -10,6 +10,11 @@ function keyServiceError(payload, fallback) {
 async function getKey(forceRefresh = false) {
   if (!forceRefresh && cachedKey && Date.now() < cachedExpiresAt) return cachedKey;
 
+  // The deployed Vercel function can use a server-only OpenAI key directly.
+  // This keeps the key out of the browser and avoids requiring a separate key service.
+  const directKey = process.env.OPENAI_API_KEY;
+  if (directKey && directKey !== 'paste-here') return directKey.trim();
+
   const baseUrl = process.env.KEYGEN_URL;
   const token = process.env.KEYGEN_TOKEN;
   if (!baseUrl || !token || baseUrl === 'paste-here' || token === 'paste-here') {
